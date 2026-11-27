@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { cat } from '@/lib/categorias';
 import { preco, quandoTxt, type RoleComData } from '@/lib/datas';
+import { avisar } from '@/lib/dialogo';
 import { fonts, useTheme } from '@/lib/theme';
 import { useDados } from '@/providers/DadosProvider';
 import { CatIcone } from './ui';
@@ -46,7 +47,7 @@ export function RoleItem({ r }: { r: RoleComData }) {
         </View>
       </Pressable>
       <Pressable
-        onPress={() => alternarPresenca(r.id).catch(() => Alert.alert('Ops', 'Não deu agora. Tenta de novo.'))}
+        onPress={() => alternarPresenca(r.id).catch(() => avisar('Ops', 'Não deu agora. Tenta de novo.'))}
         style={st.coracao}
         accessibilityRole="button"
         accessibilityLabel="Eu vou"

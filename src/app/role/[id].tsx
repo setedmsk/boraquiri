@@ -2,11 +2,12 @@ import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
 import { Botao, CatIcone } from '@/components/ui';
 import * as api from '@/lib/api';
 import { cat } from '@/lib/categorias';
+import { avisar } from '@/lib/dialogo';
 import { convite, preco, quandoTxt } from '@/lib/datas';
 import { fonts, useTheme } from '@/lib/theme';
 import type { Role } from '@/lib/types';
@@ -26,6 +27,7 @@ export default function DetalheRole() {
   const [pessoas, setPessoas] = useState<api.Pessoa[]>([]);
   const [ocupado, setOcupado] = useState(false);
   const [confirmaApagar, setConfirmaApagar] = useState(false);
+  const [denunciando, setDenunciando] = useState(false);
 
   const r = doFeed ?? avulso;
 
@@ -62,34 +64,47 @@ export default function DetalheRole() {
         setAvulso(await api.buscarRole(r!.id));
       }
     } catch {
-      Alert.alert('Ops', 'Não deu agora. Tenta de novo.');
+      avisar('Ops', 'Não deu agora. Tenta de novo.');
     } finally {
       setOcupado(false);
     }
   }
 
+  // Link do rolê: na web aponta pro próprio site, assim quem recebe já abre o rolê
+  const link = Platform.OS === 'web' ? `${window.location.origin}/role/${r.id}` : null;
+  const textoCompleto = link ? `${texto}\n${link}` : texto;
+
   async function zap() {
-    const app = `whatsapp://send?text=${encodeURIComponent(texto)}`;
-    const web = `https://wa.me/?text=${encodeURIComponent(texto)}`;
+    const web = `https://wa.me/?text=${encodeURIComponent(textoCompleto)}`;
+    if (Platform.OS === 'web') return void window.open(web, '_blank', 'noopener');
     try {
-      await Linking.openURL(app);
+      await Linking.openURL(`whatsapp://send?text=${encodeURIComponent(textoCompleto)}`);
     } catch {
       await Linking.openURL(web);
     }
   }
 
-  function denunciar() {
-    Alert.alert('Denunciar rolê', 'Qual o problema? A moderação vai revisar.', [
-      ...MOTIVOS.map((m) => ({
-        text: m,
-        onPress: () =>
-          api
-            .denunciarRole(r!.id, m)
-            .then(() => Alert.alert('Valeu!', 'Denúncia enviada. Com 3 denúncias o rolê sai do ar até a revisão.'))
-            .catch((e: Error) => Alert.alert('Ops', e.message)),
-      })),
-      { text: 'Cancelar', style: 'cancel' as const },
-    ]);
+  async function compartilhar() {
+    try {
+      await Share.share({ message: textoCompleto });
+    } catch {
+      await copiar(); // navegador sem compartilhamento nativo
+    }
+  }
+
+  async function copiar() {
+    await Clipboard.setStringAsync(textoCompleto);
+    avisar('Copiado', 'Convite copiado. É só colar no grupo!');
+  }
+
+  async function denunciar(motivo: string) {
+    setDenunciando(false);
+    try {
+      await api.denunciarRole(r!.id, motivo);
+      avisar('Valeu!', 'Denúncia enviada. Com 3 denúncias o rolê sai do ar até a revisão.');
+    } catch (e) {
+      avisar('Ops', e instanceof Error ? e.message : 'Não deu pra denunciar agora.');
+    }
   }
 
   async function apagar() {
@@ -100,7 +115,7 @@ export default function DetalheRole() {
       await atualizar();
       router.back();
     } catch {
-      Alert.alert('Ops', 'Não deu pra apagar.');
+      avisar('Ops', 'Não deu pra apagar.');
       setOcupado(false);
     }
   }
@@ -111,7 +126,7 @@ export default function DetalheRole() {
       await atualizar();
       setAvulso(await api.buscarRole(r!.id));
     } catch {
-      Alert.alert('Ops', 'Não deu pra mudar a visibilidade.');
+      avisar('Ops', 'Não deu pra mudar a visibilidade.');
     }
   }
 
@@ -164,17 +179,24 @@ export default function DetalheRole() {
             tipo={r.eu_vou ? 'secundario' : 'primario'}
           />
           <Botao titulo="Chamar no Zap" icone="logo-whatsapp" tipo="zap" onPress={zap} />
-          <Botao titulo="Compartilhar" icone="share-outline" tipo="secundario" onPress={() => Share.share({ message: texto })} />
+          <Botao titulo="Compartilhar" icone="share-outline" tipo="secundario" onPress={compartilhar} />
           <Botao
             titulo="Copiar convite"
             icone="copy-outline"
             tipo="secundario"
-            onPress={() => Clipboard.setStringAsync(texto).then(() => Alert.alert('Copiado', 'Convite copiado.'))}
+            onPress={copiar}
           />
         </View>
 
         <View style={[st.btns, { marginTop: 28 }]}>
-          {!souAutor && <Botao titulo="Denunciar" icone="flag-outline" tipo="perigo" onPress={denunciar} />}
+          {!souAutor && (
+            <Botao
+              titulo={denunciando ? 'Cancelar denúncia' : 'Denunciar'}
+              icone="flag-outline"
+              tipo="perigo"
+              onPress={() => setDenunciando(!denunciando)}
+            />
+          )}
           {admin && (
             <Botao
               titulo={r.oculto ? 'Reexibir rolê' : 'Ocultar rolê'}
@@ -192,6 +214,15 @@ export default function DetalheRole() {
             />
           )}
         </View>
+        {denunciando && (
+          <View style={[st.denuncia, { backgroundColor: t.card, borderColor: t.line }]}>
+            <Text style={[st.h3, { color: t.ink, marginTop: 0 }]}>Qual o problema?</Text>
+            <Text style={{ color: t.mut, fontFamily: fonts.body }}>A moderação vai revisar.</Text>
+            {MOTIVOS.map((m) => (
+              <Botao key={m} titulo={m} tipo="secundario" onPress={() => denunciar(m)} />
+            ))}
+          </View>
+        )}
       </ScrollView>
     </>
   );
@@ -223,4 +254,5 @@ const st = StyleSheet.create({
   pessoa: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 99, paddingHorizontal: 10, paddingVertical: 3 },
   mini: { width: 20, height: 20, borderRadius: 10 },
   btns: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 18 },
+  denuncia: { marginTop: 14, padding: 14, borderRadius: 18, borderWidth: 1, gap: 8 },
 });

@@ -1,5 +1,6 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { createElement } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { fonts, useTheme } from '@/lib/theme';
 
@@ -15,7 +16,12 @@ const p = (n: number) => String(n).padStart(2, '0');
 const fmt = (d: Date, modo: Props['modo']) =>
   modo === 'date' ? `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}` : `${p(d.getHours())}:${p(d.getMinutes())}`;
 
-/** Data/hora nativo no iOS e Android; campo de texto na web (só pra testar no navegador). */
+const isoHoje = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+
+/** Seletor nativo no iOS e Android; <input type="date|time"> no navegador. */
 export function CampoDataHora({ label, modo, valor, onChange, opcional }: Props) {
   const t = useTheme();
   const base = valor ?? new Date();
@@ -57,33 +63,51 @@ export function CampoDataHora({ label, modo, valor, onChange, opcional }: Props)
       </Pressable>
     );
   } else {
-    campo = (
-      <TextInput
-        style={[st.caixa, { borderColor: t.line, backgroundColor: t.card, color: t.ink }]}
-        placeholder={modo === 'date' ? 'dd/mm/aaaa' : 'hh:mm'}
-        placeholderTextColor={t.mut}
-        defaultValue={valor ? fmt(valor, modo) : ''}
-        onChangeText={(s) => {
-          if (modo === 'date') {
-            const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-            onChange(m ? new Date(+m[3], +m[2] - 1, +m[1]) : null);
-          } else {
-            const m = s.match(/^(\d{1,2}):(\d{2})$/);
-            if (!m) return onChange(null);
-            const d = new Date();
-            d.setHours(+m[1], +m[2], 0, 0);
-            onChange(d);
-          }
-        }}
-      />
-    );
+    // Web: input nativo do navegador (abre o seletor do celular)
+    const iso = valor
+      ? modo === 'date'
+        ? `${valor.getFullYear()}-${p(valor.getMonth() + 1)}-${p(valor.getDate())}`
+        : `${p(valor.getHours())}:${p(valor.getMinutes())}`
+      : '';
+    campo = createElement('input', {
+      type: modo,
+      value: iso,
+      min: modo === 'date' ? isoHoje() : undefined,
+      'aria-label': label,
+      onChange: (e: { target: { value: string } }) => {
+        const v = e.target.value;
+        if (!v) return onChange(null);
+        if (modo === 'date') {
+          const [y, m, d] = v.split('-').map(Number);
+          onChange(new Date(y, m - 1, d));
+        } else {
+          const [h, mi] = v.split(':').map(Number);
+          const d = new Date();
+          d.setHours(h, mi, 0, 0);
+          onChange(d);
+        }
+      },
+      style: {
+        height: 46,
+        borderRadius: 12,
+        border: `1px solid ${t.line}`,
+        background: t.card,
+        color: t.ink,
+        padding: '0 12px',
+        fontSize: 16,
+        fontFamily: 'Inter_400Regular, system-ui, sans-serif',
+        width: '100%',
+        boxSizing: 'border-box',
+        colorScheme: 'light dark',
+      },
+    });
   }
 
   return (
     <View style={{ gap: 4, flex: 1 }}>
       <Text style={[st.label, { color: t.ink }]}>{label}</Text>
       {campo}
-      {opcional && valor && Platform.OS !== 'web' && (
+      {opcional && valor && (
         <Pressable onPress={() => onChange(null)}>
           <Text style={{ color: t.pinkDark, fontFamily: fonts.medium, fontSize: 13 }}>Limpar</Text>
         </Pressable>

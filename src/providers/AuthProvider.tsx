@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { makeRedirectUri } from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 
 import { meuPerfil } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
@@ -73,6 +74,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [carregarPerfil]);
 
   const entrarComGoogle = useCallback(async () => {
+    if (Platform.OS === 'web') {
+      // Redireciona a página inteira (popups falham em navegador de celular)
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin },
+      });
+      if (error) throw new Error(error.message);
+      return;
+    }
     // Expo Go → exp://IP:8081/--/auth  |  build → boraquiri://auth
     const redirectTo = makeRedirectUri({ path: 'auth' });
     const { data, error } = await supabase.auth.signInWithOAuth({

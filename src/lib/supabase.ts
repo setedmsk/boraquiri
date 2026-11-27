@@ -13,7 +13,8 @@ export const supabase = createClient(url ?? 'https://exemplo.supabase.co', anonK
     storage: Platform.OS === 'web' && typeof window === 'undefined' ? undefined : AsyncStorage,
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: false,
+    // Na web o Google volta pro site com ?code=…; o supabase-js troca pela sessão sozinho
+    detectSessionInUrl: Platform.OS === 'web',
     flowType: 'pkce',
   },
 });

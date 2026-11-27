@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CatIcone } from '@/components/ui';
 import { apagarLugar } from '@/lib/api';
 import { cat } from '@/lib/categorias';
+import { avisar, confirmar } from '@/lib/dialogo';
 import { fonts, useTheme } from '@/lib/theme';
 import type { Lugar } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
@@ -16,17 +17,11 @@ export default function Lugares() {
   const { lugares, atualizando, atualizar, carregou } = useDados();
   const { session, profile } = useAuth();
 
-  function opcoes(l: Lugar) {
+  async function opcoes(l: Lugar) {
     const podeApagar = l.autor_id === session?.user.id || profile?.is_admin;
     if (!podeApagar) return;
-    Alert.alert(l.nome, 'Quer tirar esse lugar da lista?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Apagar',
-        style: 'destructive',
-        onPress: () => apagarLugar(l.id).then(atualizar, () => Alert.alert('Ops', 'Não deu pra apagar.')),
-      },
-    ]);
+    if (!(await confirmar(l.nome, 'Quer tirar esse lugar da lista?', 'Apagar'))) return;
+    apagarLugar(l.id).then(atualizar, () => avisar('Ops', 'Não deu pra apagar.'));
   }
 
   return (

@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Botao, Campo } from '@/components/ui';
 import { salvarNome } from '@/lib/api';
+import { avisar } from '@/lib/dialogo';
 import { fonts, useTheme } from '@/lib/theme';
 import { useAuth } from '@/providers/AuthProvider';
 import { useDados } from '@/providers/DadosProvider';
@@ -26,9 +27,9 @@ export default function Perfil() {
     try {
       await salvarNome(session.user.id, nome.trim());
       await recarregarPerfil();
-      Alert.alert('Pronto', 'Nome atualizado.');
+      avisar('Pronto', 'Nome atualizado.');
     } catch {
-      Alert.alert('Ops', 'Não deu pra salvar agora.');
+      avisar('Ops', 'Não deu pra salvar agora.');
     } finally {
       setSalvando(false);
     }

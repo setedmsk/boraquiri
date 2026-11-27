@@ -24,7 +24,15 @@
       "package": "br.com.boraquiri.app"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "bundler": "metro",
+      "name": "Bora Quiri",
+      "shortName": "Bora Quiri",
+      "themeColor": "#ff3d6e",
+      "backgroundColor": "#fff7f2",
+      "lang": "pt-BR",
+      "description": "Os rolês de Quirinópolis num lugar só."
     },
     "plugins": [
       "expo-router",
